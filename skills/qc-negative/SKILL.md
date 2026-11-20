@@ -21,25 +21,32 @@ if it has one.
 
 ## HTTP service
 
+Run the block as one shell command (`BASE` and `STARTED` do not survive into a
+later call).
+
 ```bash
 eval "$(bash <qc>/scripts/serve.sh up --name <svc> --url <url> --health <openapi-path> --start '<cmd>')"  # BASE, STARTED
 [[ -n "${BASE:-}" ]] || exit 1
 # probe.py sends QC_TOKEN whenever it is set: for an unauthenticated run, `unset QC_TOKEN` first
 python3 <qc>/scripts/probe.py --base "$BASE" --mode negative \
-  --out "<scratchpad>/qc-<svc>-negative.json" [--only /api/<group>] [--allow-writes] [--delay-ms <ms>]
+  --out "<scratchpad>/qc-<svc>-negative.json" [--only /api/<group>] [--value id=<real id>] \
+  [--allow-writes] [--accept <file>] [--delay-ms <ms>]
 [[ "$STARTED" == 1 ]] && bash <qc>/scripts/serve.sh down --name <svc>
-python3 <qc>/scripts/summarize.py "<scratchpad>/qc-<svc>-negative.json"
+python3 <qc>/scripts/summarize.py "<scratchpad>/qc-<svc>-negative.json" [--accept <file>]
 ```
 
-Probes: wrong method, non-numeric ids where the spec says integer, missing
-*required* query params, wrong types on typed params. With `--allow-writes`
-(local throwaway DB only), write routes also get malformed JSON and
-schema-driven bodies: an empty object, each required field dropped, each field
-given the wrong type. Every one of these is invalid, so a 2xx is flagged
-`accepted-invalid`.
+Probes: a method the route does not define, non-numeric ids where the spec
+says integer, missing *required* query params, wrong types on typed params.
+With `--allow-writes` (local throwaway DB only; ask first), write routes also
+get malformed JSON and schema-driven bodies: an empty object, each required
+field dropped, each field given the wrong type, nested fields included.
+Every one of these is invalid, so a 2xx is flagged `accepted-invalid`.
 
-Judge from the summary. A finding is a `server-error`, `exception-leak`, or
-`accepted-invalid`. A correct 400/404/405/422 is a pass and goes in the
+Judge from the summary. Read its *Not reached* list first: an endpoint whose
+normal request got a 401 or a 404 was never tested, however clean its rows.
+Get a token or a real id and run it again, or report it as not tested. A
+finding is a `server-error`, `exception-leak`, or `accepted-invalid`. A
+correct 400/404/405/422 from a reached endpoint is a pass and goes in the
 coverage summary.
 
 ## Code targets
@@ -57,5 +64,6 @@ coverage summary. Offer to turn confirmed failures into tracked work.
 
 ## Common mistakes
 - Calling a 401 a failure when no token was exported: that is auth working.
-  Body probes need a token for protected write routes, or they only test auth.
+  It is not a pass for the handler either: body probes need a token for
+  protected write routes, or they only test auth.
 - Running `--allow-writes` against shared data.

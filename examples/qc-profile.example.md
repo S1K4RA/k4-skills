@@ -36,7 +36,9 @@ and replace what differs.
   sessions. Login decrypts credentials with keys from `appsettings`, so never
   mint one.
 - Scope checks: user A and user B are sales users of two different dealers.
-  Ask for one of A's order ids and pass it as `--value id=<id>`.
+  Ask for one of A's order ids and pass it for the orders routes only:
+  `--value /api/orders/:id=<id>`. For the admin check, A is a dealer admin
+  and B a sales user: `--forbid-b /api/admin`.
 - Known DEV data gap: some sales users have no supervisor, so their dealer
   scope is empty and a 403 is expected.
 
@@ -45,8 +47,13 @@ and replace what differs.
   summarize.py. Holds the public-by-design routes (health, app version) and
   the headers the API gateway adds in DEV.
 
+## Routes the OpenAPI document leaves out
+- `.claude/qc-extra-endpoints.json`, passed as `--extra-endpoints`: the
+  internal sync routes hidden from Swagger.
+
 ## Environments
-- Allowed remote hosts for `--allow-host`: the team's DEV API host only.
+- Allowed remote hosts for `--allow-host`: the team's DEV API host only
+  (its certificate is from the company CA, so no `--insecure`).
 - Request delay: 200 ms on the DEV API host (shared with the app team);
   0 against a local service.
 - Never: production or staging.
