@@ -1,0 +1,88 @@
+# AGENTS.md — {{HUB}}
+
+This repo is the **hub** for {{TITLE}}, a product built from {{REPO_COUNT}} code repo(s). It holds no code, only cross-repo specs, contracts and docs. This file is for any coding agent (Claude Code, Copilot, Codex). `CLAUDE.md` imports it.
+
+## Start here
+
+1. Read `workspace.json`. It lists each repo's key ({{KEYS_CODE}}), stack, build and test commands, rules files and what it owns.
+2. Local paths are in `workspace.local.json`. If that file is missing, or a required repo is missing from it or points to a folder that doesn't exist, run **Onboarding** below before doing anything else.
+   - A repo marked `"optional": true` in `workspace.json` may be absent on a machine. The scripts skip it with a one-line note. Don't run Onboarding just for it; offer to add it when a task touches it.
+3. Read `docs/INDEX.md` to find the right document for the question. Open only what you need.
+
+## Onboarding (new machine or new teammate)
+
+Do this when `workspace.local.json` is missing or incomplete, or when the user asks to be onboarded or set up.
+
+1. **Check the prerequisites** and report what's missing, with the install command from the README's step 1: `jq --version`, `openspec --version` (must be 1.14 or later), and whether the Superpowers plugin is available (the `superpowers:brainstorming` skill is listed). Don't install anything without the user's yes.
+2. **Ask the user for the path of each repo.** Ask in one question, for all of them:
+{{ONBOARD_REPO_LINES}}
+
+   To help them answer, first look for likely folders next to this hub and one level up, and offer the ones you find as choices. Confirm a candidate by its `git remote get-url origin` matching `workspace.json` → `repos.<key>.remote` (or `repos.<key>.mirror` when there is one). A repo with no `remote` in `workspace.json` can only be confirmed by the user. Never write a path the user hasn't confirmed. If they don't have a repo cloned yet, offer to clone it from its `remote` into the folder they choose.
+3. **Validate every path:** it exists, it is a git repo, and its origin matches the expected remote (when `workspace.json` records one). If a check fails, tell the user which one and ask again for that repo only.
+4. **Write `workspace.local.json`** in the shape of `workspace.local.example.json`, with absolute paths.
+5. **Run `scripts/setup.sh`** and show the user its "Code repo status" block. Every configured repo should read `openspec -> hub; pointer present; hook present`. For a repo that doesn't, run `scripts/wire-repo.sh <key> --dry-run`, show the user what it would change, and run it without `--dry-run` after their yes. It never commits: the user reviews and commits in that repo.
+6. **Verify:** in one code repo, run `openspec list --specs`. Its first line must start with `Using OpenSpec root: {{NAME}}`.
+7. **Optional: check the toolchains.** Ask whether the user will also build or run the code repos on this machine. If yes, run `scripts/doctor.sh` (or `scripts/doctor.sh <key>` for one repo) and report each `warn` and `FAIL` with its `fix:` line. Apply a fix only after the user says yes, then run the script again. Never fill in secrets yourself: local config and secret files come from a teammate.
+8. **Tell the user to restart the Claude session.** `.claude/settings.local.json` (access to the code repos) takes effect only in a new session.
+
+## Where you work
+
+This hub is the main place to work. A hub session may create, read, update and delete files in the hub **and** in the code repos ({{KEYS_CODE}}). It plans here, and it implements in the code repos from here. You don't need a session opened inside a code repo.
+
+- **Code in a repo follows that repo's rules file** (`workspace.json` → `repos.<key>.rules`). Those files are not loaded automatically in a hub session, so read the rules file before you write code in that repo.
+- **Run commands inside the repo.** Run git, builds and tests with that repo as the working directory (`git -C <path>`, or the scripts below, which do it for you). Branches, worktrees, commits and PRs belong to the code repo, not the hub.
+- **Keep the hub in step.** Every code change needs a check: does {{HUB}} need a matching update (spec, openspec change, `docs/contracts/`)? Each code repo has a Claude Code hook, `.claude/hooks/{{NAME}}-workspace-reminder.sh`, that injects this reminder on the first code edit of a session. The source of truth for the hook is `snippets/hooks/`.
+- **Pushing needs a yes.** `git push` always asks first.
+
+### Secrets: no direct access
+
+Never read, print, edit, copy or create secret or config-secret files in any repo. This covers `.env*`, `appsettings*.json`, `config.local.*`, `google-services.json`, `GoogleService-Info.plist`, Firebase service-account keys, `key.properties`, `local.properties`, keystores and keys (`*.jks`, `*.keystore`, `*.p12`, `*.pfx`, `*.pem`, `*.key`){{SECRET_EXTRA}}.
+
+- The `deny` rules in `.claude/settings.local.json` block `Read` and `Edit` on them. **Shell commands are not blocked by those rules**, so don't `cat`, `grep`, `sed`, `cp`, `head` or `jq` them either.
+- Builds, tests and running apps may *use* them. That's fine, as long as you never print or echo their contents.
+- When a task needs a secret value or a config change, tell the user which key in which file, and let them make the change. A teammate supplies the values.
+
+## OpenSpec (one schema, one place)
+
+- All OpenSpec specs and changes for {{TITLE}} live in `openspec/` here. The schema is `superpowers-bridge`, and the routing rules in `CLAUDE.md` apply.
+- Name a change `YYYY-MM-DD-<feat|fix>-<slug>`, for example `{{TODAY}}-feat-example-change`. The date is the day the change is created (`created:` in `.openspec.yaml`). `openspec archive` keeps an existing date prefix, so the archived folder keeps the same name.
+- Every line in `tasks.md` starts with a repo tag: {{TASK_TAG_EXAMPLES}}. A task that spans repos is split into one task per repo.
+- This hub is registered as the OpenSpec store `{{NAME}}`. Each code repo's `openspec/config.yaml` contains only `store: {{NAME}}`, so `openspec` commands and `/opsx:*` run inside a code repo resolve to this hub. Anywhere else, pass `--store {{NAME}}`.
+- `/opsx:apply` run from a code repo picks only the tasks tagged with that repo's key.
+- Before you archive a change, record the PR or MR link of every repo it touched in `verify.md`.
+{{GATE_SECTION}}
+## Join keys
+
+These identifiers are stable across repos, so use them to trace a feature end to end:
+
+- **Capability names**: `openspec/specs/<capability>/`.
+- **Doc ids**: the `id:` frontmatter of each hub doc.
+- **Repo keys**: {{KEYS_CODE}}, as task tags (`[<key>]`) and as path prefixes in docs (`<key>:path/in/that/repo`).
+
+## Doc rules
+
+- One topic per file. Every hub doc starts with the frontmatter in `docs/_templates/doc.md`.
+- `source: generated` means don't hand-edit: regenerate it with the script named in `generated_by`.
+- If `last_verified` is older than 30 days, check the claim against the code before you rely on it, then update the date.
+- A doc that changes in the same PR as its code stays in the code repo (see `docs/MIGRATION.md`). Link to it; don't copy it.
+
+## Search
+
+- Text search: grep across the paths in `workspace.local.json`. Skip a repo that has no path. Exclude build output and dependencies (`bin/`, `obj/`, `node_modules/`, `vendor/`, `build/`, `.dart_tool/`, `dist/`).
+
+## Scripts
+
+**Use these instead of typing raw build, test or git commands.** They resolve repo paths from `workspace.local.json` and base branches from `workspace.json`, keep secrets out of their output, and never touch a shared checkout's branch, stash or processes they didn't start. Each prints a short summary and `log: <path>` (full output), and exits 0 on pass, 1 on fail, 2 on a usage error. `scripts/<name>.sh help` prints the full usage. Every repo command takes `--in <worktree>` to run in a worktree instead of the main checkout.
+
+| Script | Does |
+|---|---|
+| `scripts/repo.sh <key> <command>` | One repo's commands, by its stack. `scripts/repo.sh <key> help` lists them; every stack has `setup` (fetch dependencies), `gates` and `doctor`. Shortcuts: {{SHORTCUTS}}. |
+{{STACK_ROWS}}| `scripts/verify.sh [<key>...]` | Runs every gate of the named repos in parallel and prints one table; `--md` prints it for `verify.md`, `--change <name>` picks the repos from the change's task tags |
+| `scripts/status.sh` | One line per configured repo and the hub: branch, uncommitted files, ahead/behind, worktrees; `--unpushed` lists unpushed commits |
+| `scripts/worktree.sh new\|list\|rm` | Topic worktrees across repos (`<repo>/.worktrees/<topic>`, branch `feat/<topic>` from the base branch), set up ready to build |
+| `scripts/spec.sh` | OpenSpec: `validate`, `progress` (tasks per repo tag), `open <change> [<key>]`, `tick <change> <id>` |
+| `scripts/setup.sh` | Per-machine setup: writes `.claude/settings.local.json` (hub and repos readable, secret files denied, `git push` asks), registers the OpenSpec store, installs `/opsx`, prints each repo's status |
+| `scripts/wire-repo.sh <key>... [--dry-run]` | Points a code repo at the hub: OpenSpec pointer, hub section in its rules file, reminder hook and its registration. Never commits. |
+| `scripts/doctor.sh [<key>...]` | Checks the hub tools and each repo's toolchain. Reports only, with a `fix:` line per problem. |
+
+A stack library (`scripts/lib/stack-<kind>.sh`) holds the commands for one kind of repo. To add a command the project needs (run a service, export OpenAPI, a migration helper), add a `cmd_<name>` function there and list it in `STACK_COMMANDS`; follow the summary-line and `log:` conventions of the existing commands.

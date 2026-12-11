@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Claude Code PostToolUse hook (Edit|Write|MultiEdit|NotebookEdit).
+# The first time a session edits a code file in this repo, it warns the user and tells the
+# agent to check whether the change also needs an update in the {{HUB}} hub.
+# Usage (from the repo's Claude Code settings): {{NAME}}-workspace-reminder.sh <repo-key>
+# Needs only bash and jq, so it works the same in every repo, whatever its stack.
+# Source of truth: {{HUB}}/snippets/hooks/. scripts/wire-repo.sh copies it into each repo.
+
+repo="${1:-this repo}"
+command -v jq >/dev/null 2>&1 || exit 0
+
+input=$(cat)
+session=$(printf '%s' "$input" | jq -r '.session_id // empty')
+file=$(printf '%s' "$input" | jq -r '.tool_input.file_path // .tool_input.notebook_path // empty')
+[[ -n "$file" ]] || exit 0
+
+# Only code changes count: skip docs, specs and agent config.
+case "$file" in
+  *.md|*.txt|*/.claude/*|*/openspec/*|*/docs/*|*/Documentation/*) exit 0 ;;
+esac
+
+# Once per session.
+marker="${TMPDIR:-/tmp}/{{NAME}}-workspace-reminder-${session:-nosession}"
+[[ -e "$marker" ]] && exit 0
+: > "$marker"
+
+context="{{TITLE}} workspace check ([$repo]): you are changing code directly in this repo. Before you finish, decide whether the change also needs an update in the {{HUB}} hub (its path is in the hub's workspace.local.json; usually ../{{HUB}}):
+- It needs one if it adds, changes or removes something another repo relies on: an API endpoint or its request/response shape, a database schema, a message or push payload, auth or headers, or other cross-repo behaviour. Then update the matching openspec change or spec, or docs/contracts/, or propose an /opsx change for a new feature.
+- A bug fix, refactor or UI-only change with no contract change needs nothing.
+Tell the user which one applies: what you updated in {{HUB}}, or why nothing was needed."
+
+jq -n --arg ctx "$context" --arg repo "$repo" '{
+  systemMessage: ("{{HUB}}: code changed in [" + $repo + "]. If this touches a contract, schema or cross-repo behaviour, update {{HUB}} too (openspec / docs/contracts)."),
+  hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: $ctx }
+}'

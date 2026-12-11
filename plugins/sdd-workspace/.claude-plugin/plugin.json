@@ -1,0 +1,7 @@
+{
+  "name": "sdd-workspace",
+  "description": "Creates a spec-driven-development workspace hub for a product's code repos: OpenSpec store with the superpowers-bridge schema (English), cross-repo docs, a repo map, per-stack build/test/verify scripts, and the wiring that points each code repo at the hub.",
+  "version": "1.0.0",
+  "author": { "name": "Baskara Bagus" },
+  "keywords": ["openspec", "superpowers", "spec-driven-development", "workspace", "monorepo-alternative", "scaffold"]
+}

@@ -1,0 +1,173 @@
+# {{HUB}}
+
+The hub for {{TITLE}}. {{DESCRIPTION}} {{TITLE}} is built from {{REPO_COUNT}} code repo(s), and this repo holds everything that spans them: OpenSpec specs and changes, contracts, architecture and decisions{{EXTRA_DOCS_SENTENCE}}. It contains no application code.
+
+{{REPO_TABLE}}
+
+The files are written to be read by AI agents (Claude Code, Copilot, Codex) as much as by people. Agents start from `AGENTS.md`; people start here.
+
+---
+
+## Onboarding (about 15 minutes)
+
+### Faster: let the AI do it
+
+Clone this repo (step 2 below), open Claude Code inside it, and say **"onboard me"**. The agent follows the procedure in `AGENTS.md`:
+
+1. It checks the tools and says what's missing.
+2. It **asks you for the local path of each code repo** ({{KEYS_CODE}}), offering any folders it finds nearby.
+3. It checks each path against the expected git remote, then writes `workspace.local.json`.
+4. It runs `scripts/setup.sh` and verifies the result.
+5. Optionally, it runs `scripts/doctor.sh` to check that you can build each repo, and offers to fix what's missing.
+
+Restart the session when it finishes. To set things up by hand instead, follow the steps below.
+
+### 1. Install the tools
+
+| Tool | Needed for | Install | Check |
+|---|---|---|---|
+| git, jq | everything | `brew install jq` (macOS) | `jq --version` |
+| Node.js + **OpenSpec CLI 1.14 or later** | specs, changes and the `/opsx` commands. 1.14 is the first version with stores, which the hub depends on. | `npm i -g @fission-ai/openspec` | `openspec --version` |
+| **Claude Code** | running the agents | see claude.com/claude-code | `claude --version` |
+| **Superpowers** plugin for Claude Code | the `superpowers-bridge` schema: brainstorming, plans, worktrees, subagents. Without it, `/opsx` stops at its PRECHECK. | in Claude Code: `/plugin install superpowers@claude-plugins-official`, then restart the session | `/plugin` lists `superpowers` as enabled |
+
+To build and run the code repos you also need their toolchains. Step 7 checks them.
+
+### 2. Clone the repos side by side
+
+The hub doesn't have to be the parent folder; any layout works. Siblings are simplest:
+
+```bash
+{{CLONE_LINES}}
+```
+
+### 3. Tell the hub where the repos are
+
+```bash
+cd {{HUB}}
+cp workspace.local.example.json workspace.local.json
+# edit workspace.local.json: set an absolute path for each repo{{OPTIONAL_HINT}}
+```
+
+`workspace.local.json` is gitignored, because every machine has its own paths.
+
+### 4. Run setup
+
+```bash
+scripts/setup.sh
+```
+
+It is safe to run again at any time. It:
+
+1. checks the paths (a missing optional repo is skipped with a note);
+2. writes `.claude/settings.local.json`, so a Claude session in the hub can read and edit the hub and the code repos without prompts. Secret files (`.env*`, `appsettings*.json`, keystores, keys and the patterns in `workspace.json` → `permissions.secret_globs`) are denied, and `git push` always asks;
+3. registers this repo as the OpenSpec store **`{{NAME}}`**;
+4. installs the `/opsx` commands in the hub and in any repo that lacks them;
+5. prints the status of each repo.
+
+You're done when the status block reads:
+
+```
+Code repo status:
+{{STATUS_BLOCK}}
+```
+
+A repo that reads `no openspec/`, `pointer missing` or `hook missing` has not been wired to the hub yet: run `scripts/wire-repo.sh <key>` (it says what it changes; commit the result in that repo), then `scripts/setup.sh` again so that repo gets the `/opsx` commands.
+
+### 5. Check it works
+
+```bash
+cd <any code repo>
+openspec list --specs
+```
+
+The first line must start with `Using OpenSpec root: {{NAME}}`, followed by the hub's path.
+
+### 6. Optional: give the code repos access to each other
+
+So that a Claude session in one code repo can read the hub and the other repos, add their paths to `permissions.additionalDirectories` in that repo's `.claude/settings.local.json`, or run `/add-dir <path>` inside a session.
+
+### 7. Optional: check you can build each repo
+
+You only need this step if you'll build, test or run the code on this machine, not just plan in the hub.
+
+```bash
+scripts/doctor.sh              # the hub tools and every configured repo
+scripts/doctor.sh {{FIRST_KEY}}          # just one
+```
+
+It installs nothing. Every check prints `ok`, `warn` or `FAIL`, and each `warn` or `FAIL` comes with a `fix:` line.
+
+---
+
+## How work flows
+
+```
+idea ──► plan in the hub ──► implement in each code repo ──► verify and archive in the hub
+         /opsx:propose        /opsx:apply (tasks tagged per repo)   /opsx:verify, /opsx:archive
+```
+
+| You want to... | Open Claude in | Do |
+|---|---|---|
+| Design a feature that touches several repos | `{{HUB}}` | `/opsx:propose` (or brainstorm first). Every task gets a repo tag: {{TAGS_OR}}. |
+| Build it | the hub, or the target code repo | `/opsx:apply`. From a code repo it does only the tasks tagged with that repo.{{CONTRACT_SENTENCE}} |
+| Fix a bug or typo, or tweak config | the code repo | A direct PR. No OpenSpec change is needed (see the routing rules in `CLAUDE.md`). |
+| Find out how something works | either | Start at `docs/INDEX.md`. |
+
+**Why `/opsx` works from any repo:** every code repo has an `openspec/config.yaml` that holds only `store: {{NAME}}`. OpenSpec follows that pointer to this hub, so all specs and changes land here, whatever repo you're in.
+
+**Never create `openspec/specs/` or `openspec/changes/` inside a code repo.** That turns it back into a separate, local root, and its specs would no longer be shared.
+
+---
+
+## Where things go
+
+| It is... | Put it in | Example |
+|---|---|---|
+| A feature spec or change | `openspec/` (via `/opsx`) | `openspec/specs/<capability>/` |
+| System design across repos | `docs/architecture/` | auth, deploy topology |
+| A contract one repo offers and another consumes | `docs/contracts/` | notes per capability |
+| A decision and its reason | `docs/decisions/NNNN-title.md` | "why X expires after 30 days" |
+{{EXTRA_DOCS_ROWS}}| **Anything that changes in the same PR as code** | **stays in the code repo** | migrations, endpoint tables, page indexes |
+
+Every new hub doc starts with the frontmatter in `docs/_templates/doc.md` (`id`, `repos`, `status`, `last_verified`). Agents use those fields to find docs and to judge whether they can still trust them.
+
+`docs/MIGRATION.md` lists which existing docs still have to move here.
+
+---
+
+## Repo map
+
+| Path | What it is |
+|---|---|
+| `workspace.json` | Machine-readable map of the repos: stack, rules files, build and test commands, what each owns |
+| `workspace.local.json` | Your local paths (gitignored) |
+| `AGENTS.md` | Rules for agents; `CLAUDE.md` imports it and adds the OpenSpec routing rules |
+| `docs/INDEX.md` | Routing table from question type to the file that answers it |
+| `openspec/` | The only OpenSpec root for {{TITLE}}, using the `superpowers-bridge` schema (`openspec/schemas/`) |
+| `snippets/` | What a code repo needs to point at the hub: `openspec-pointer.yaml`, `repo-pointer.md` and the reminder hook. `scripts/wire-repo.sh` installs them. |
+| `scripts/` | Setup and the build, test and git helpers (below) |
+
+## Scripts
+
+| Script | Does |
+|---|---|
+| `scripts/setup.sh` | Per-machine setup (onboarding step 4) |
+| `scripts/wire-repo.sh <key>... [--dry-run]` | Points a code repo at the hub: OpenSpec pointer, hub section in its rules file, reminder hook. Never commits. |
+| `scripts/doctor.sh [<key>...]` | Checks the hub tools and each repo's toolchain. Reports only. |
+| `scripts/repo.sh <key> <command>` | One repo's build, test, lint and setup commands, by stack ({{KIND_LIST}}). `scripts/repo.sh <key> help` lists them. Shortcuts: {{SHORTCUTS}}. |
+| `scripts/verify.sh [<key>...]` | All gates of the named repos in parallel, one table (`--md` for `verify.md`, `--change <name>` picks the repos from the change's task tags). Run it before a PR. |
+| `scripts/status.sh [--unpushed]` | Git state of the configured code repos and the hub on one screen. |
+| `scripts/worktree.sh new\|list\|rm` | Topic worktrees across repos, with dependencies set up. |
+| `scripts/spec.sh <command>` | OpenSpec validate, progress per repo tag, open tasks, tick a task. |
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| `openspec list` in a code repo shows no `Using OpenSpec root: {{NAME}}` line | Run `scripts/setup.sh` (the store isn't registered), or check that the repo's `openspec/` holds only `config.yaml`. |
+| `Declared in .../config.yaml: ... unknown store` | The store isn't registered on this machine: run `scripts/setup.sh`. |
+| `/opsx:*` isn't offered in Claude Code | Run `scripts/setup.sh`, or run `openspec init --tools claude` in that repo, then restart the session. |
+| `/opsx` stops with "Superpowers plugin must be installed" | Install the Superpowers plugin in Claude Code. |
+| A Claude session in the hub can't read a code repo | Fix the path in `workspace.local.json`, rerun `scripts/setup.sh`, then restart the session. |
+| `scripts/repo.sh <key> <command>` says "unknown command" | The repo's stack (`workspace.json` → `repos.<key>.kind`) doesn't offer it: `scripts/repo.sh <key> help`. |

@@ -4,3 +4,6 @@ __pycache__/
 qc-reports/
 evals/results/
 *-workspace/
+# The plugin folder is not a skill-creator eval workspace: keep it tracked.
+!plugins/sdd-workspace/
+!plugins/sdd-workspace/skills/new-workspace/

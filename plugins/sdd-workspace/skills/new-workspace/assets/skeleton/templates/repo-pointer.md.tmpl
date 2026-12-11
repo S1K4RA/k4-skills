@@ -1,0 +1,10 @@
+<!-- workspace-hub: {{NAME}} (added by {{HUB}}/scripts/wire-repo.sh; this marker tells it the section is present) -->
+
+## {{TITLE}} workspace hub
+
+This repo is `REPO_KEY` in the {{TITLE}} workspace. Cross-repo specs (OpenSpec), contracts, architecture and decisions live in the hub repo `{{HUB}}`, not here.
+
+- Read `{{HUB}}/workspace.json` for the other repos, and `{{HUB}}/docs/INDEX.md` to find the right doc.
+- `/opsx:*` changes live in `{{HUB}}/openspec/`. This repo's `openspec/config.yaml` holds only `store: {{NAME}}`, so `openspec` commands run here use the hub automatically. Never create `openspec/specs/` or `openspec/changes/` here: that makes a second, local root. When applying, do only the tasks tagged `[REPO_KEY]`.
+- Docs that change together with this repo's code stay here (see `{{HUB}}/docs/MIGRATION.md`).
+- **After any direct code change**, check whether {{HUB}} needs a matching update: a changed endpoint, request or response shape, schema, or behaviour another repo relies on means updating the openspec change or spec, or `docs/contracts/`. Tell the user what you updated, or why nothing was needed. A Claude Code hook (`.claude/hooks/{{NAME}}-workspace-reminder.sh`) reminds you the first time you edit code in a session.

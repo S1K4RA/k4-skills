@@ -1,6 +1,6 @@
 {
   "name": "k4-skills",
-  "description": "Baskara's Claude Code skills: QC testing and scheduled data jobs.",
+  "description": "Baskara's Claude Code skills: QC testing, scheduled data jobs and spec-driven-development workspaces.",
   "owner": {
     "name": "Baskara Bagus"
   },
@@ -16,6 +16,12 @@
       "description": "Build a new scheduled data job (Go, seinjob/orgjob design) with interview, publish folder, operator tools, scheduler and runbook.",
       "version": "1.0.0",
       "source": "./plugins/scheduled-job"
+    },
+    {
+      "name": "sdd-workspace",
+      "description": "Create a spec-driven-development workspace hub for a product's code repos: OpenSpec with the superpowers-bridge schema, cross-repo docs, per-stack scripts, and the repo wiring.",
+      "version": "1.0.0",
+      "source": "./plugins/sdd-workspace"
     }
   ]
 }
