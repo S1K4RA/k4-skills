@@ -51,7 +51,10 @@ Then one question across the repos:
   (multi-select).
 - **Post-implementation gate.** After the last task of a change and before
   verify: a code review, a `/qc:qc` run, both, or neither. Offer `/qc:qc` only
-  when `qc:qc` is in your list of available skills.
+  when `qc:qc` is in your list of available skills. Say what choosing a gate
+  adds: a hook in the hub that, once a task is ticked and code was edited,
+  blocks the end of the turn one time and lists the gate's steps. "Neither"
+  installs no hook.
 - **Project rules for agents.** Anything an agent must always do or never do
   in these repos that is not in the repos' own rules files. Optional.
 

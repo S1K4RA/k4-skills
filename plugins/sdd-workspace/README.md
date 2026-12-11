@@ -20,6 +20,9 @@ repos") or run `/sdd-workspace:new-workspace`. Claude then:
 3. **Scaffolds the hub** with `scripts/scaffold.py` and makes one local commit:
    `workspace.json`, `README.md`, `AGENTS.md`, `CLAUDE.md`, `docs/`,
    `openspec/` with the `superpowers-bridge` schema, `snippets/` and `scripts/`.
+   When you choose a post-implementation gate (code review, QC or both), the
+   hub also gets a hook that blocks the end of a turn once, after tasks were
+   ticked and code was edited, until the gate has run.
 4. **Wires the code repos** with the hub's `scripts/wire-repo.sh`, after showing
    a dry run: OpenSpec pointer, a hub section in the rules file, a reminder
    hook. It never commits in them.

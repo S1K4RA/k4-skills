@@ -182,4 +182,5 @@ commands to `permissions.commands` if the stack is new, then run
 | Repo keys like `backend-api` or `BE` | Keys become task tags `[key]`: lowercase letters and digits only (`be`, `app`, `cms`, `jobs`). |
 | Running `setup.sh` before `wire-repo.sh` and stopping | `/opsx` is installed only in repos that already have the pointer. Wire first, then set up (or run setup again). |
 | Copying a doc into the hub that changes with the code | It stays in the code repo. The hub links to it. |
+| Changing the gate by editing the hook | The hub's post-apply gate hook reads `workspace.json` → `gate` (`code_review`, `qc`). Change it there, and update the gate text in `AGENTS.md` and `openspec/config.yaml`. A hub scaffolded with no gate has no hook; to add one later, copy `<skill-dir>/assets/skeleton/hooks/openspec-post-apply-gate.sh` into the hub and register it for PostToolUse and Stop, with the user's yes. |
 | Editing the bridge schema's templates in the hub | They are a copy of an upstream schema (`NOTICE.md` in the schema folder lists the changes). Put product rules in `openspec/config.yaml`. |

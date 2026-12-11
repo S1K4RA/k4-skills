@@ -281,6 +281,9 @@ def build(spec):
     }
     if owner:
         workspace["contract_owner"] = owner
+    if review or qc:
+        # Read at run time by the hub's .claude/hooks/openspec-post-apply-gate.sh.
+        workspace["gate"] = {"code_review": review, "qc": qc}
 
     # ---- tokens shared by the templates
     code = lambda items: ", ".join("`%s`" % i for i in items)
@@ -321,7 +324,12 @@ def build(spec):
             "\n## Post-implementation gate\n\n"
             "When the last implementation task of a change is ticked, and before `/opsx:verify`: %s. "
             "Record the result of each in `verify.md`. Don't skip it because the change looks small: "
-            "it is the only review the change gets before it is archived.\n" % ", then ".join(gate_steps))
+            "it is the only review the change gets before it is archived.\n\n"
+            "In a hub session a Claude Code hook enforces this: `.claude/hooks/openspec-post-apply-gate.sh` "
+            "(registered in `.claude/settings.json`) notices a ticked task plus a code edit, and when you try to "
+            "end the turn it blocks once and lists the steps. It reads which steps apply from `workspace.json` → "
+            "`gate`. If you stopped only to ask the user something, end the turn: the gate re-arms on the next "
+            "tick.\n" % ", then ".join(gate_steps))
         gate_row = (
             "| Last implementation task of a change just got ticked | Before `/opsx:verify`, run the "
             "post-implementation gate in every touched repo and record it in `verify.md` (AGENTS.md → "
@@ -493,6 +501,17 @@ def build(spec):
             "hooks": [{"type": "command", "command": 'bash "$CLAUDE_PROJECT_DIR/.claude/hooks/%s" REPO_KEY' % hook_name}],
         }]},
     }, indent=2) + "\n"
+
+    # ---- post-apply gate hook (hub sessions), only when a gate was chosen
+    if review or qc:
+        with open(os.path.join(SKELETON, "hooks", "openspec-post-apply-gate.sh"), encoding="utf-8") as f:
+            files[".claude/hooks/openspec-post-apply-gate.sh"] = f.read()
+        gate_cmd = {"type": "command", "timeout": 10,
+                    "command": 'bash "$CLAUDE_PROJECT_DIR/.claude/hooks/openspec-post-apply-gate.sh"'}
+        files[".claude/settings.json"] = json.dumps({"hooks": {
+            "PostToolUse": [{"matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash|Skill", "hooks": [gate_cmd]}],
+            "Stop": [{"hooks": [gate_cmd]}],
+        }}, indent=2) + "\n"
 
     # ---- per-key shortcuts
     for k in keys:
