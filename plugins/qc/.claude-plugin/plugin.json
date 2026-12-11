@@ -1,0 +1,10 @@
+{
+  "name": "qc",
+  "description": "QC skills for code you own: negative, edge-case, fuzz, and security testing of HTTP APIs (bounded, non-destructive probe engine) and of app/library code through its own test runner.",
+  "version": "1.2.0",
+  "author": {
+    "name": "Baskara Bagus"
+  },
+  "repository": "https://github.com/S1K4RA/qc-claude-skills",
+  "keywords": ["qc", "testing", "negative-testing", "edge-cases", "fuzzing", "security", "openapi"]
+}
