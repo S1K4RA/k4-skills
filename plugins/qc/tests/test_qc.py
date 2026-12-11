@@ -44,7 +44,9 @@ def free_port():
         return s.getsockname()[1]
 
 
-def wait_up(url, timeout=10):
+def wait_up(url, timeout=60):
+    # Generous: `python -m http.server` does a reverse DNS lookup at start that is slow on some
+    # CI runners. It returns as soon as the server answers, so a fast machine does not wait.
     end = time.time() + timeout
     while time.time() < end:
         try:

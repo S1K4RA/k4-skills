@@ -46,6 +46,7 @@ and the order schema; global bearer security).
 """
 import base64
 import json
+import socketserver
 import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -349,6 +350,13 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class Server(ThreadingHTTPServer):
+    def server_bind(self):
+        # HTTPServer.server_bind also calls socket.getfqdn(host). On GitHub's macOS runners that
+        # reverse lookup of 127.0.0.1 takes many seconds, so the mock answered too late for the
+        # tests that wait for it. Bind only; the name is never used.
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
     def handle_error(self, request, client_address):
         pass  # clients that time out on /api/slow hang up mid-response; that's the point
 
