@@ -1,12 +1,14 @@
 {
   "name": "k4-skills",
   "description": "Baskara's Claude Code skills: QC testing and scheduled data jobs.",
-  "owner": { "name": "Baskara Bagus" },
+  "owner": {
+    "name": "Baskara Bagus"
+  },
   "plugins": [
     {
       "name": "qc",
       "description": "Negative, edge-case, fuzz, and security QC of APIs, apps, and libraries you own.",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "source": "./plugins/qc"
     },
     {

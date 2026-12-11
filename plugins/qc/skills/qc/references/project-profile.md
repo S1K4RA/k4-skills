@@ -15,8 +15,9 @@ Work from defaults and what the repo shows:
 | Start / stop | The repo's own run command (README, `Makefile`, `package.json`, `scripts/`), wrapped by `scripts/serve.sh`. |
 | Base URL and health path | From launch config or the start command's output; health = the OpenAPI path, or another route only this service serves. If the default port is taken by something else, pick a free one. |
 | OpenAPI | Auto-discovered by `probe.py` (common paths); else `--openapi` or an `--endpoints` list you write from the routes in code. |
-| Token variables | `QC_TOKEN` (user A), `QC_TOKEN_B` (user B, for scope checks), sent as `Authorization: Bearer <token>`. |
-| Real ids | None: path ids get placeholder values. Ask for one of user A's ids when scope matters. |
+| Token variables | `QC_TOKEN` (user A), `QC_TOKEN_B` (user B, for scope checks), optionally `QC_TOKEN_EXPIRED` (an old token, to check expiry), sent as `Authorization: Bearer <token>`. |
+| Real ids | None: path ids get placeholder values, and the summary lists the endpoints that answered 404 as not reached. Ask for one of user A's ids when scope matters. |
+| Routes missing from the OpenAPI document | Compare the spec with the routes in the code; list the extra ones in an `--extra-endpoints` file kept in the scratchpad. |
 | Accepted findings | None. |
 | Allowed remote hosts | None. Local only unless the user names a host. |
 | Request delay | 0 ms against a local service. On a shared remote host, ask; suggest 100–200 ms. |
@@ -54,20 +55,32 @@ leave out any that do not apply.
 
 ## Auth
 - Token variables: `QC_TOKEN` (user A), `QC_TOKEN_B` (user B); header
-  `Authorization`, scheme `Bearer`.
-- Which two users make a meaningful scope check (two tenants, or a regular
-  user and an admin), and real ids that belong to user A for `--value`.
+  `Authorization`, scheme `Bearer`. `QC_TOKEN_EXPIRED` if an old token is
+  easy to come by.
+- Which two users make a meaningful scope check. User A owns the records and
+  is the more privileged one; user B is the one to keep out (another tenant,
+  or a regular user next to A's admin).
+- Real ids that belong to user A, per route group:
+  `--value /api/orders/:id=<order id>`, `--value /api/customers/:id=<id>`.
+- Routes only user A may use, for `--forbid-b`: `/api/admin`.
 - Known data gaps that make a 403 expected, not a bug.
+
+## Routes the OpenAPI document leaves out
+- File: `.claude/qc-extra-endpoints.json`, passed as `--extra-endpoints`
+  (format in `probe.py --help`): debug, internal or undocumented routes.
 
 ## Accepted findings
 - File: `.claude/qc-accepted.json` (format in `probe.py --help`), passed as
-  `--accept` to probe.py and summarize.py. Each rule carries its reason.
+  `--accept` to probe.py and summarize.py. Each rule carries its path and
+  its reason.
 
 ## Environments
 - Allowed remote hosts for `--allow-host`: dev.example.internal
 - Request delay: 150 ms on dev.example.internal, 0 locally (passed as
   `--delay-ms` to every probe run; with a delay, the sweep runs its modes one
   after another so the delay holds across the whole run).
+- TLS: `--insecure` for dev.example.internal if its certificate is
+  self-signed (certificates are verified by default on remote hosts).
 - Never: production hosts.
 
 ## Secrets (never read)

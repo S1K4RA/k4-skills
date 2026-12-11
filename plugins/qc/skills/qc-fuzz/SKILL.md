@@ -23,27 +23,33 @@ throughput. Then `<qc>/references/targets.md`, and the project's
 
 ## HTTP service
 
+Run the block as one shell command (`BASE` and `STARTED` do not survive into a
+later call).
+
 ```bash
 eval "$(bash <qc>/scripts/serve.sh up --name <svc> --url <url> --health <openapi-path> --start '<cmd>')"  # BASE, STARTED
 [[ -n "${BASE:-}" ]] || exit 1
 # probe.py sends QC_TOKEN whenever it is set: for an unauthenticated run, `unset QC_TOKEN` first
 python3 <qc>/scripts/probe.py --base "$BASE" --mode fuzz \
   --out "<scratchpad>/qc-<svc>-fuzz.json" --iterations 30 --max-requests 400 \
-  [--only /api/<group>] [--seed 1337] [--allow-writes] [--delay-ms <ms>]
+  [--only /api/<group>] [--seed 1337] [--allow-writes] [--accept <file>] [--delay-ms <ms>]
 [[ "$STARTED" == 1 ]] && bash <qc>/scripts/serve.sh down --name <svc>
-python3 <qc>/scripts/summarize.py "<scratchpad>/qc-<svc>-fuzz.json"
+python3 <qc>/scripts/summarize.py "<scratchpad>/qc-<svc>-fuzz.json" [--accept <file>]
 ```
 
 Requests per endpoint = `--iterations`, until `--max-requests` (the hard cap)
 runs out. `--seed` makes a run reproducible. The generator mixes random
 strings, extreme numbers, injection/overflow/unicode markers, and null-ish
 values across query params and path ids. With `--allow-writes` (local
-throwaway DB only), write routes get the schema's valid body with random
-fields replaced by junk of random types; each result keeps the body it sent.
+throwaway DB only; ask first), write routes get the schema's valid body with
+random fields, nested ones included, replaced by junk of random types; each
+result keeps the body it sent. Some of those bodies will be valid and stored.
 
 Judge from the summary: any `server-error`, `exception-leak`, `timeout`, or
 `no-response` is a finding. Record the replay line and the seed. Clean 4xx
-across the random inputs is the pass.
+across the random inputs is the pass, on endpoints the run reached: the
+summary's *Not reached* list names the ones where every input only met auth
+or a 404, and those were not fuzzed.
 
 ## Code targets
 
