@@ -1,0 +1,12 @@
+*.exe
+/__APP__
+bin/
+logs/
+publish/
+__APP__.json
+__APP__.json.bak-*
+secrets.dat
+secrets.dat.tmp
+*.cred
+.env
+.DS_Store

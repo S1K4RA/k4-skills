@@ -1,0 +1,26 @@
+__APP__ - server folder (copy this whole folder to the server: __INSTALL_DIR__)
+==============================================================================
+
+  __INSTALL_DIR__/
+    __APP__                 the job (__JOB_KEY__): __SCHEDULE_TEXT__ WIB
+    __APP__.example.json    settings template -> copy to __APP__.json and fill in
+    __APP__.service         systemd unit (runs as __SVC_ACCOUNT__)
+    __APP__-force.service   the same with --force (used by 3-run-now.sh)
+    __APP__.timer           the schedule (OnCalendar)
+    install.sh              user + permissions + units (as root)
+    README.md               full documentation and runbook
+    SETUP.txt               this file
+    db/                     SQL scripts
+    tools/                  1-schedule-on.sh ... 7-edit-settings.sh (sudo)
+    logs/                   created by install.sh
+
+Order (details in README.md, "First deployment"):
+  1. run the SQL scripts in db/ (if any), in number order
+  2. cp __APP__.example.json __APP__.json and fill in the logins
+     (README.md, "Database logins")
+  3. sudo ./install.sh --create-user
+  4. sudo tools/6-check.sh            -> all OK
+  5. back up the target tables
+  6. sudo tools/5-trial.sh            -> review the report
+  7. sudo tools/3-run-now.sh (Force y) -> first run
+  8. sudo tools/1-schedule-on.sh, then sudo tools/4-health.sh -> next run

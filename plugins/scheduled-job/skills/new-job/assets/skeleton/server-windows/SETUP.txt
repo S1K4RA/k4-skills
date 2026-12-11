@@ -1,0 +1,33 @@
+__APP__ - server folder (copy this whole folder to the server: __INSTALL_DIR__)
+==============================================================================
+
+  __INSTALL_DIR__\
+    __APP__.exe             the job (__JOB_KEY__): __SCHEDULE_TEXT__ WIB
+    __APP__.example.json    settings template -> copy to __APP__.json and fill in
+    register-tasks.ps1      account setup + scheduled task (as Administrator)
+    README.md               full documentation and runbook
+    SETUP.txt               this file
+    db\                     SQL scripts for SSMS
+    tools\                  double-click tools (open as Administrator)
+      1 - Turn schedule ON.bat
+      2 - Turn schedule OFF (stop).bat
+      3 - Run the sync now.bat
+      4 - Health check.bat
+      5 - Trial (show changes, save nothing).bat
+      6 - Check settings and databases.bat
+      7 - Edit settings.bat
+      __APP__-tools.ps1
+    logs\                   created by the first run
+
+Order (details in README.md, "First deployment"):
+  1. run the SQL scripts in db\ (if any), in number order
+  2. copy __APP__.example.json to __APP__.json and fill in the logins
+     (README.md, "Database logins")
+  3. Administrator PowerShell in __INSTALL_DIR__:
+       $pw = Read-Host -AsSecureString 'Password for __SVC_ACCOUNT__'
+       .\register-tasks.ps1 -ExePath __INSTALL_DIR__\__APP__.exe -RunAsUser '__SVC_ACCOUNT__' -RunAsPassword $pw -CreateAccount
+  4. tools\6 - Check settings and databases.bat     -> all OK
+  5. back up the target tables
+  6. tools\5 - Trial (show changes, save nothing).bat -> review the report
+  7. tools\3 - Run the sync now.bat (Force = y)     -> first run
+  8. tools\4 - Health check.bat                     -> next run

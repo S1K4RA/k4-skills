@@ -1,0 +1,12 @@
+[Unit]
+Description=Schedule of __APP__ (__JOB_KEY__): __SCHEDULE_TEXT__
+
+[Timer]
+# TUNING: change OnCalendar, then: sudo systemctl daemon-reload && sudo systemctl restart __APP__.timer
+OnCalendar=__ONCALENDAR__
+# Run a start missed while the server was off as soon as it is back.
+Persistent=true
+Unit=__APP__.service
+
+[Install]
+WantedBy=timers.target

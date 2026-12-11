@@ -1,0 +1,7 @@
+{
+  "name": "scheduled-job",
+  "description": "Builds a new scheduled data job (Go, seinjob/orgjob design): interview, git repo, publish folder, Windows .bat or Linux shell operator tools, scheduler registration, safe login handling and a deployment runbook.",
+  "version": "1.0.0",
+  "author": { "name": "Baskara Bagus" },
+  "keywords": ["scheduled-job", "etl", "sync", "golang", "task-scheduler", "systemd", "deployment"]
+}

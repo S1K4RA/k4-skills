@@ -1,0 +1,21 @@
+[Unit]
+Description=__APP__ (__JOB_KEY__): __DESCRIPTION__
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=__SVC_ACCOUNT__
+Group=__SVC_ACCOUNT__
+WorkingDirectory=__INSTALL_DIR__
+ExecStart=__INSTALL_DIR__/__APP__ run --job __JOB_KEY____EXTRA_ARGS__
+TimeoutStartSec=__LIMIT_HOURS__h
+# Logins (README "Database logins"): with encrypted systemd credentials the
+# lines below load them; the job reads them from $CREDENTIALS_DIRECTORY.
+__LOAD_CREDENTIALS__
+# Hardening: the job only writes its logs folder.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=__INSTALL_DIR__/logs
