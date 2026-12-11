@@ -38,6 +38,13 @@ func TestBuildPlanRejectsDuplicateAndEmptyKeysWithoutValues(t *testing.T) {
 	}
 }
 
+func TestBuildPlanRejectsDuplicateTargetKeys(t *testing.T) {
+	_, err := BuildPlan(Source{Rows: []Row{{"A1", "x"}}}, []Row{{"A1", "one"}, {" A1", "two"}})
+	if runlog.CodeOf(err) != runlog.CodeData {
+		t.Fatalf("duplicate target key: %v", err)
+	}
+}
+
 func TestBuildPlanIsIdempotent(t *testing.T) {
 	src := Source{Rows: []Row{{"A1", "Alpha"}, {"B2", "Beta"}}}
 	p, _ := BuildPlan(src, nil)

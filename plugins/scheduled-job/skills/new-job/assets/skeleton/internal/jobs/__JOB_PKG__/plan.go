@@ -63,8 +63,13 @@ func normKey(s string) string { return strings.TrimSpace(s) }
 // position, never a value.
 func BuildPlan(src Source, target []Row) (Plan, error) {
 	have := map[string]Row{}
-	for _, r := range target {
-		have[normKey(r.Key)] = r
+	for i, r := range target {
+		k := normKey(r.Key)
+		if _, dup := have[k]; dup && k != "" {
+			// An update would hit several rows: stop and let a person decide.
+			return Plan{}, runlog.Errorf(runlog.CodeData, "target row %d repeats a key that another target row has", i+1)
+		}
+		have[k] = r
 	}
 	seen := map[string]int{}
 	rows := append([]Row(nil), src.Rows...)

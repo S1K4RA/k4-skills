@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -90,13 +91,22 @@ func TestRunWiresJobAndFileState(t *testing.T) {
 }
 
 func TestCheckHidesInlineLogins(t *testing.T) {
+	// The example config with both logins inline; its "job" section is kept,
+	// so this test follows the job's settings without being edited.
+	b, err := os.ReadFile("../../__APP__.example.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cfg map[string]any
+	if err := json.Unmarshal(b, &cfg); err != nil {
+		t.Fatal(err)
+	}
+	cfg["source"] = map[string]any{"dsn": "sqlserver://src_user:fakepw@10.0.0.1:1433?database=SRC"}
+	cfg["target"] = map[string]any{"dsn": "server=10.0.0.2;user id=tgt_user;password=fakepw;database=TGT"}
+	delete(cfg, "credentials")
+	b, _ = json.Marshal(cfg)
 	cfgPath := filepath.Join(t.TempDir(), "__APP__.json")
-	_ = os.WriteFile(cfgPath, []byte(`{
-	  "source": {"dsn": "sqlserver://src_user:fakepw@10.0.0.1:1433?database=SRC"},
-	  "target": {"dsn": "server=10.0.0.2;user id=tgt_user;password=fakepw;database=TGT"},
-	  "lockDatabase": "TGT",
-	  "job": {"sourceTable": "SRC.dbo.S", "sourceKey": "id", "sourceName": "name",
-	          "targetTable": "TGT.dbo.T", "targetKey": "ID", "targetName": "NAME"}}`), 0o600)
+	_ = os.WriteFile(cfgPath, b, 0o600)
 	code, out, _ := exec(t, "--config", cfgPath, "check")
 	if code != 0 || !strings.Contains(out, "10.0.0.1:1433  database SRC  login: inline in dsn") ||
 		!strings.Contains(out, "10.0.0.2  database TGT  login: inline in dsn") {

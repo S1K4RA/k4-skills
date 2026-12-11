@@ -42,14 +42,23 @@ file) is confirmed.
    `C:\<app>`, Linux `/opt/<app>`). orgjob's server used `C:\`, not `D:\`, so
    ask.
 2. **How often it runs.** Options: every N hours / daily / weekly on days /
-   monthly on days. Then the time (WIB, the server must be in UTC+7) and, for
-   monthly, catch-up days (seinjob runs on 1,2,3: day 1 is the run, days 2-3
-   only act if day 1 failed or was missed). The answer sets two things:
+   monthly on days. Then the time in WIB. On Windows the server must be in
+   UTC+7 (`register-tasks.ps1` checks it). On Linux the timer pins
+   `Asia/Jakarta` itself. The answer sets two things:
    - the **schedule** (Task Scheduler entry / systemd OnCalendar)
    - the **period** the catch-up check uses: one success per hour/day/week/month,
      so a later fire in the same period does no double work.
-   A frequency change later means both: the scheduler AND `periodKind` in the
-   job (orgjob went monthly→daily and the period had to follow).
+   **With several days, ask which of these they mean:**
+   - **every listed day syncs:** for example Mon and Thu both copy data, so
+     the period is a day;
+   - **later days are only catch-up:** for example seinjob's 1,2,3, where day
+     1 runs and days 2-3 act only if day 1 failed or was missed, so the
+     period is a week or month.
+
+   The scaffold defaults to "each day syncs" for weekdays and "catch-up" for
+   month days. `--period` overrides. A frequency change later means both the
+   scheduler AND `periodKind` in the job (orgjob went monthly → daily and the
+   period had to follow).
 3. **Run-as account.** Local or domain? Match the naming of the server's
    other jobs (`svc-seinjob` → `svc-<app>`): on the server,
    `Get-ScheduledTask | Select TaskName, @{n='RunAs';e={$_.Principal.UserId}}`
@@ -64,7 +73,7 @@ Explain the trade-off in the option text.
 | Choice | How | Security | Fits |
 |---|---|---|---|
 | **inline** | login inside each DSN in `<app>.json` | plain text; protected only by the file ACL (Administrators/root + run-as account) | matches a deployed seinjob-style server; simplest |
-| **encrypted** | Windows: DPAPI `secrets.dat` (machine scope) via `<app> secret set`; Linux: `systemd-creds` encrypted credentials | encrypted at rest, decrypted only on that machine / for that service | "must be more secure"; audited servers |
+| **encrypted** | Windows: DPAPI `secrets.dat` (machine scope) via `<app> secret set`; Linux: `systemd-creds` encrypted credentials (needs **systemd 250+**: RHEL/Rocky 9, Ubuntu 22.04+, Debian 12+; ask the distro, or have the user run `systemctl --version`) | encrypted at rest, decrypted only on that machine / for that service | "must be more secure"; audited servers |
 | **config** | `credentials` block in `<app>.json` | plain text like inline, separate from the DSN | when DSNs are shared/templated |
 
 Always: placeholders only in anything generated (`<source login>`), the

@@ -66,15 +66,19 @@ case "${1:-}" in
     echo; echo "${c_cyan}--- schedule ---${c_off}"
     systemctl list-timers "$APP.timer" --all --no-pager || true
     echo "Enabled  : $(systemctl is-enabled "$APP.timer" 2>/dev/null || echo no)"
-    echo "Last run : $(systemctl show -p Result --value "$APP.service") (exit $(systemctl show -p ExecMainStatus --value "$APP.service")), $(systemctl show -p ExecMainExitTimestamp --value "$APP.service")"
+    for u in "$APP.service" "$APP-force.service"; do
+      ts=$(systemctl show -p ExecMainExitTimestamp --value "$u")
+      [[ -n "$ts" ]] && echo "Last run : $u $(systemctl show -p Result --value "$u") (exit $(systemctl show -p ExecMainStatus --value "$u")), $ts"
+    done
     echo; echo "${c_cyan}--- last successful run ---${c_off}"
     [[ -f "$STATE" ]] && cat "$STATE" || echo "${c_yellow}none recorded yet${c_off}"
-    echo; echo "${c_cyan}--- today's log ---${c_off}"
-    if [[ -f "$LOG" ]]; then
-      echo "File     : $LOG ($(wc -l <"$LOG") lines)"
-      echo "Attempts : $(grep -c '"status":1' "$LOG" || true) OK (status 1), $(grep -c '"status":0' "$LOG" || true) FAILED (status 0)"
-      grep -E '"level":"(WARN|ERROR)"' "$LOG" | tail -n 15 || true
-    else echo "no log file yet today"; fi ;;
+    echo; echo "${c_cyan}--- newest log ---${c_off}"
+    newest=$(ls -1t "$DIR"/logs/"$APP"-2*.log 2>/dev/null | head -n 1 || true)
+    if [[ -n "$newest" ]]; then
+      echo "File     : $newest ($(wc -l <"$newest") lines)"
+      echo "Attempts : $(grep -c '"status":1' "$newest" || true) OK (status 1), $(grep -c '"status":0' "$newest" || true) FAILED (status 0)"
+      grep -E '"level":"(WARN|ERROR)"' "$newest" | tail -n 15 || true
+    else echo "no log file yet"; fi ;;
   trial)
     echo "${c_cyan}trial: reads the source and the target, shows what a run would change, saves nothing${c_off}"
     echo "Legend:  + insert   ~ update   - skip"

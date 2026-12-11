@@ -36,15 +36,26 @@ if ! id -u "$SVC" >/dev/null 2>&1; then
 fi
 
 timedatectl show -p Timezone --value 2>/dev/null | grep -qx 'Asia/Jakarta' ||
-  echo "note: server timezone is not Asia/Jakarta; the timer pins Asia/Jakarta itself, log times use WIB anyway."
+  echo "note: server timezone is not Asia/Jakarta; fine: the timer pins Asia/Jakarta and the job logs in WIB."
+sd=$(systemctl --version | awk 'NR==1{print $2}')
+if grep -q '^LoadCredentialEncrypted=' "$SRC/$APP.service" 2>/dev/null && [[ "${sd:-0}" -lt 250 ]]; then
+  echo "systemd $sd is too old for encrypted credentials (needs 250+): use the inline login style instead" >&2; exit 1
+fi
 
 install -d -o root -g "$SVC" -m 750 "$DIR"
-install -d -o "$SVC" -g "$SVC" -m 750 "$DIR/logs"
 if [[ "$SRC" != "$DIR" ]]; then
-  install -o root -g "$SVC" -m 750 "$SRC/$APP" "$DIR/$APP"
-  cp -R "$SRC/tools" "$SRC/db" "$SRC/README.md" "$SRC/SETUP.txt" "$SRC/$APP.example.json" "$DIR/" 2>/dev/null || true
-  chown -R root:"$SVC" "$DIR/tools" && chmod 750 "$DIR"/tools/*.sh
+  cp -R "$SRC/$APP" "$SRC/tools" "$SRC/db" "$SRC/install.sh" "$SRC/README.md" "$SRC/SETUP.txt" \
+    "$SRC/$APP.example.json" "$DIR/" 2>/dev/null || true
 fi
+# Every run, also when the folder was copied straight to $DIR: everything is
+# owned by root (group $SVC) and writable by root only. The tools and this
+# script run as root through sudo, so no other user may be able to change
+# them. Only logs/ belongs to the job.
+chown -R root:"$SVC" "$DIR"
+chmod -R u+rwX,g+rX,g-w,o-rwx "$DIR"
+chmod 750 "$DIR/$APP" "$DIR/install.sh" "$DIR"/tools/*.sh 2>/dev/null || true
+install -d -o "$SVC" -g "$SVC" -m 750 "$DIR/logs"
+chown -R "$SVC:$SVC" "$DIR/logs"
 if [[ -f "$DIR/$APP.json" ]]; then
   chown root:"$SVC" "$DIR/$APP.json" && chmod 640 "$DIR/$APP.json"
   echo "locked $DIR/$APP.json (root rw, $SVC read)"

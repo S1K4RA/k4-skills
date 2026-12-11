@@ -44,8 +44,14 @@ The generated README has the runbook; this is what to check and explain.
 - Timer `OnCalendar=... Asia/Jakarta`, `Persistent=true` (missed start runs
   later). Service is `Type=oneshot`, hardened (`ProtectSystem=strict`,
   `ReadWritePaths=<dir>/logs`).
-- Encrypted logins: `systemd-creds encrypt --name=source - /etc/credstore.encrypted/<app>-source.cred`
-  (stdin: login line, password line), `LoadCredentialEncrypted=` in the unit;
+- `install.sh` resets ownership on every run (root:svc, only `logs/` owned by
+  the job). That matters because the folder is usually copied straight to
+  `/opt/<app>`, possibly by a normal user, and root runs its scripts.
+- Encrypted logins need **systemd 250+** (`install.sh` refuses older ones);
+  otherwise use inline. `systemd-creds encrypt --name=source - /etc/credstore.encrypted/<app>-source.cred`
+  reads the login line and the password line from stdin; the README's snippet
+  takes them from hidden prompts, so they stay out of the history.
+  `LoadCredentialEncrypted=` in the unit;
   the job reads `$CREDENTIALS_DIRECTORY`. The tools run trial/check through
   `systemd-run` with the same credentials, and "run now" starts the unit
   (or `<app>-force.service`).

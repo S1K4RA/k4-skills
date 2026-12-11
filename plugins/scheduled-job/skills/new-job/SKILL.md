@@ -53,9 +53,19 @@ Track these steps as a todo list.
    ```
 
    Schedules: `"daily 02:00"`, `"weekly Mon,Thu 03:00"`,
-   `"monthly 25,26,27 06:00"` (the first day starts the period; the rest are
-   catch-up days), `"hourly 6 00:00"`. Then `go mod tidy && go test ./...` in
-   the new repo: it must pass before you change anything.
+   `"monthly 25,26,27 06:00"`, `"hourly 6 00:00"`.
+
+   **Schedule vs period:** the schedule is when the OS fires the job. The
+   period is "one success per ...": a fire in a period that already succeeded
+   exits at once. Defaults: daily → day, hourly → hour, one weekday → week,
+   **several weekdays → day (each listed day syncs)**, monthly days → month
+   from the first day (later days are only catch-up days, seinjob's 1,2,3).
+   If the user's answer differs (each monthly day must sync, or extra weekdays
+   are only catch-up), pass `--period daily|weekly|monthly|hourly`. Read the
+   scaffold's "period:" line back to the user.
+
+   Then run `go mod tidy && go test ./...` in the new repo. It must pass
+   before you change anything.
 
 3. **Understand the data** (read-only): structures, keys, ID formats, row
    counts, how source and target line up, quirks (leading zeros, trailing
@@ -73,6 +83,12 @@ Track these steps as a todo list.
      `db/README.md`: idempotent, `USE <db>`, XACT_ABORT, SQL Server 2019 safe,
      no extended properties).
    - Errors carry codes and never row values or logins.
+   - Keep `<app>.example.json`'s `job` section in step with Settings (real
+     table and column names, placeholders for logins). The CLI tests read
+     their job settings from it.
+   - Edit Go files with the file-edit tools, not shell heredocs or `sed`. A
+     secrets hook, if installed, may block a shell command whose text merely
+     looks like a secret, such as `c.Key` or `os.Getenv`.
    See `references/architecture.md` for the contract and proven patterns.
 
 5. **Verify** (`references/testing.md`): unit tests; an integration test

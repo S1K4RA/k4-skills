@@ -21,5 +21,5 @@ Rules (lessons from orgjob):
 - **Target the server's version.** Check it with `SELECT SERVERPROPERTY('ProductVersion')`
   (15.x = SQL Server 2019) and avoid newer syntax.
 
-Remove the `001_log_table.sql` line from the runbook unless `logTableEnabled`
-is set to true.
+`001_log_table.sql` (the seinjob-style run-log table) is only needed when
+`logTableEnabled` is true; the runbook says to skip it otherwise.

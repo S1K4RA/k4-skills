@@ -34,6 +34,7 @@ GOOS=__GOOS__ GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-X main.ve
 
 echo
 echo "version : $version"
-echo "sha256  : $(shasum -a 256 "$out/__APP____EXE__" | cut -d' ' -f1)"
+sum() { if command -v sha256sum >/dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi; }
+echo "sha256  : $(sum "$out/__APP____EXE__" | cut -d' ' -f1)"
 echo "folder  : $(pwd)/$out   (copy to the server: __INSTALL_DIR__)"
 (cd publish && find __APP__ -type f | sort | sed 's/^/  /')

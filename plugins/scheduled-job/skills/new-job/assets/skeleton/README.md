@@ -70,15 +70,24 @@ Never copy `secrets.dat` to another server.
 On Linux they're systemd encrypted credentials (bound to this machine),
 decrypted by systemd only for the job's service:
 
+Needs **systemd 250 or newer** (`systemctl --version`; RHEL/Rocky 9, Ubuntu
+22.04+, Debian 12+). On older systemd, use the inline style instead.
+
 ```bash
+sudo -v
 sudo install -d -m 700 /etc/credstore.encrypted
-printf '%s\n%s\n' '<login>' '<password>' | sudo systemd-creds encrypt --name=source - /etc/credstore.encrypted/__APP__-source.cred
-printf '%s\n%s\n' '<login>' '<password>' | sudo systemd-creds encrypt --name=target - /etc/credstore.encrypted/__APP__-target.cred
-history -d $(history 1)   # keep the password out of the shell history
+for k in source target; do
+  read -rp  "$k login: " u
+  read -rsp "$k password: " p; echo
+  printf '%s\n%s\n' "$u" "$p" | sudo systemd-creds encrypt --name="$k" - "/etc/credstore.encrypted/__APP__-$k.cred"
+done
+unset u p
 ```
 
-The service already has `LoadCredentialEncrypted=source:...` and `target:...`.
-The tools run trial and check through systemd with the same credentials.
+The password is typed at a hidden prompt, so it never reaches the shell
+history or the process list. The service already has
+`LoadCredentialEncrypted=source:...` and `target:...`. The tools run trial and
+check through systemd with the same credentials.
 <!-- /LINUX -->
 <!-- /SECRETS:encrypted -->
 <!-- SECRETS:config -->
@@ -119,16 +128,30 @@ and never the login itself.
 | `7-edit-settings.sh` | backup, `$EDITOR`, validate, offer to restore if invalid |
 <!-- /LINUX -->
 
-**Tuning** (`7 - Edit settings`, then `6 - Check`): `retry.maxAttempts` (3),
+**Tuning** (edit settings, then check): `retry.maxAttempts` (3),
 `retry.backoffMinutes` ([5, 15]), `lockWaitMinutes` (30), `logLevel`
 (`info`/`debug`), `logRetentionDays` (90), `smtp` (alert mail), and the job's
-own `job.*` settings. The **schedule** is in
-<!-- WINDOWS -->`register-tasks.ps1` (`$Tasks`); run it again after a change.<!-- /WINDOWS -->
-<!-- LINUX -->`__APP__.timer` (`OnCalendar`); then `systemctl daemon-reload` and restart the timer.<!-- /LINUX -->
+own `job.*` settings.
+<!-- WINDOWS -->
+The **schedule** is `$Tasks` in `register-tasks.ps1`; run the script again
+after a change (it updates the task in place).
+<!-- /WINDOWS -->
+<!-- LINUX -->
+The **schedule** is `OnCalendar` in `/etc/systemd/system/__APP__.timer`; then
+`sudo systemctl daemon-reload && sudo systemctl restart __APP__.timer`.
+<!-- /LINUX -->
+
+**Schedule vs period:** the scheduler fires on __SCHEDULE_TEXT__; the job
+succeeds at most **__PERIOD_TEXT__**. A fire in a period that already
+succeeded exits at once (`--force` runs anyway). Changing one usually means
+changing the other: the period is `periodKind` in
+`internal/jobs/__JOB_PKG__/job.go`.
 
 ## First deployment (runbook)
 
-1. **SQL scripts** in `db/` on the target server, in order (each has a rollback).
+1. **SQL scripts** in `db/` on the target server, in number order (each has a
+   rollback). Skip `001_log_table.sql` unless `logTableEnabled` is true. If
+   the job needs no schema change, there is nothing else to run.
 2. `./build.sh 1.0.0`, then copy `publish/__APP__/` to `__INSTALL_DIR__`, and
    `__APP__.example.json` to `__APP__.json` there. Fill in the logins (above).
 <!-- WINDOWS -->
@@ -159,22 +182,38 @@ own `job.*` settings. The **schedule** is in
    `__INSTALL_DIR__` root:`__SVC_ACCOUNT__` 750, `logs/` writable by the job,
    `__APP__.json` 640, and installs the service and timer (not started yet).
 <!-- /LINUX -->
-4. `6 - Check` → all OK.
+<!-- WINDOWS -->
+4. `tools\6 - Check settings and databases.bat` → all OK.
 5. Back up the target tables the job writes.
-6. `5 - Trial` → review the saved report with the data owner.
-7. `3 - Run` with Force = y → first run. Then `5 - Trial` again: 0 changes.
-8. `1 - Schedule ON`, then `4 - Health` shows the next run.
+6. `tools\5 - Trial (show changes, save nothing).bat` → review the saved
+   report with the data owner.
+7. `tools\3 - Run the sync now.bat` with Force = y → first run. Then the trial
+   again: 0 changes.
+8. `tools\1 - Turn schedule ON.bat`, then `tools\4 - Health check.bat` shows
+   the next run.
 
-Failures to know:
-<!-- WINDOWS -->`0x80070569` = no "Log on as a batch job" right; `0x8007052E` =
-wrong/expired password (re-run `register-tasks.ps1` with the new one). Neither
-sends an alert, because the job never starts.<!-- /WINDOWS -->
-<!-- LINUX -->`journalctl -u __APP__.service` shows why a run did not start (user,
-permissions, credentials).<!-- /LINUX -->
+Failures to know: `0x80070569` = no "Log on as a batch job" right;
+`0x8007052E` = wrong or expired password (run `register-tasks.ps1` again
+with the new one). Neither sends an alert, because the job never starts.
+<!-- /WINDOWS -->
+<!-- LINUX -->
+4. `sudo tools/6-check.sh` → all OK.
+5. Back up the target tables the job writes.
+6. `sudo tools/5-trial.sh` → review the saved report with the data owner.
+7. `sudo tools/3-run-now.sh` with Force = y → first run. Then the trial
+   again: 0 changes.
+8. `sudo tools/1-schedule-on.sh`, then `sudo tools/4-health.sh` shows the
+   next run.
+
+Failures to know: `journalctl -u __APP__.service` shows why a run didn't
+start (user, permissions, credentials, systemd version).
+<!-- /LINUX -->
 
 ## Development
 
 - `go test ./...`: unit tests, no database.
-- An integration test against a throwaway SQL Server container (localhost
-  only) proves the SQL. See the skill's `references/testing.md`.
+- An integration test (`go test -tags integration`, `//go:build
+  integration`) against a throwaway SQL Server container on localhost proves
+  the SQL: the db/ scripts, locking, IDs, writes, and a second run that
+  changes nothing.
 - `./build.sh 1.0.0` → `publish/__APP__/`.

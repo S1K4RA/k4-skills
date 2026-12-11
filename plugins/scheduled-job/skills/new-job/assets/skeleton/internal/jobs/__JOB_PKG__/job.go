@@ -86,7 +86,7 @@ func (j *Job) Describe() [][2]string {
 	return [][2]string{
 		{"read", fmt.Sprintf("%s (%s, %s)", j.s.SourceTable, j.s.SourceKey, j.s.SourceName)},
 		{"write", fmt.Sprintf("%s (%s, %s)", j.s.TargetTable, j.s.TargetKey, j.s.TargetName)},
-		{"runs once per", string(periodKind)},
+		{"one success per", map[window.Kind]string{window.Hourly: "hour", window.Daily: "day", window.Weekly: "week", window.Monthly: "month"}[periodKind]},
 	}
 }
 
@@ -212,14 +212,21 @@ func (j *Job) Load(ctx context.Context, tx *sql.Tx, b jobs.Batch, lc jobs.LoadCo
 			args = []any{c.Key, c.Name}
 			res.Inserted++
 		case Update:
-			q = "UPDATE " + t.String() + " SET [" + j.s.TargetName + "] = @p1 WHERE [" + j.s.TargetKey + "] = @p2"
+			// Keys were compared trimmed (normKey), so match them trimmed here too.
+			q = "UPDATE " + t.String() + " SET [" + j.s.TargetName + "] = @p1 WHERE LTRIM(RTRIM([" + j.s.TargetKey + "])) = @p2"
 			args = []any{c.Name, c.Key}
 			res.Updated++
 		default:
 			continue
 		}
-		if _, err := tx.ExecContext(ctx, q, args...); err != nil {
+		r, err := tx.ExecContext(ctx, q, args...)
+		if err != nil {
 			return res, sqlsrv.DBError(runlog.CodeDB, err, fmt.Sprintf("%s row failed", c.Action))
+		}
+		// Exactly one row per change: anything else means the plan and the
+		// table disagree, so the transaction rolls back.
+		if n, err := r.RowsAffected(); err == nil && n != 1 {
+			return res, runlog.Errorf(runlog.CodeDB, "%s changed %d rows instead of 1", c.Action, n)
 		}
 	}
 	n := p.Count()

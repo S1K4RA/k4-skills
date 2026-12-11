@@ -11,8 +11,18 @@ Example:
 Schedules (times are WIB):
   "daily HH:MM"
   "weekly Mon,Thu HH:MM"
-  "monthly 25,26,27 HH:MM"   period starts on the first day listed; later days are catch-up days
+  "monthly 25,26,27 HH:MM"
   "hourly N HH:MM"           every N hours (1-23) starting at HH:MM
+
+Schedule vs period. The schedule is when the OS fires the job; the period is
+"one success per ...": a fire in a period that already succeeded is skipped.
+--period sets it; the default follows the schedule:
+  daily -> daily, hourly -> hourly, weekly with ONE day -> weekly,
+  weekly with several days -> daily (each listed day syncs),
+  monthly -> monthly from the first day listed (later days are CATCH-UP days:
+  they only run when the first day failed or was missed, like seinjob's 1,2,3).
+Pass --period daily for monthly days that must each sync, or --period monthly
+for weekly days that are only catch-up days.
 
 Secrets:  inline (login inside each DSN, like the deployed report-sein-ahm)
           encrypted (Windows: DPAPI secrets.dat; Linux: systemd encrypted credentials)
@@ -72,8 +82,11 @@ def parse_schedule(spec, app_upper, job, limit_hours):
         t = hhmm(parts[2])
         ps = ",".join(f"'{DAYS[d]}'" for d in days)
         cal = ",".join(d.capitalize() for d in days)
-        return ("Weekly", 1, f"@{{{base}; Schedule='Weekly'; Days=@({ps}); Time='{t}'; LimitHours={limit_hours}}}",
-                f"{cal} *-*-* {t}:00{tz}", f"every {', '.join(DAYS[d] for d in days)} at {t}", "one per week (Monday-Sunday)")
+        # Several days a week usually means "sync on each of them": one
+        # success per day. One day a week: one success per week.
+        period = ("Weekly", "one per week (Monday-Sunday)") if len(days) == 1 else ("Daily", "one per day (each listed day syncs)")
+        return (period[0], 1, f"@{{{base}; Schedule='Weekly'; Days=@({ps}); Time='{t}'; LimitHours={limit_hours}}}",
+                f"{cal} *-*-* {t}:00{tz}", f"every {', '.join(DAYS[d] for d in days)} at {t}", period[1])
     if kind == "monthly" and len(parts) == 3:
         try:
             mdays = [int(x) for x in parts[1].split(",")]
@@ -142,7 +155,9 @@ def example_config(a, app_upper):
 
 def strip_blocks(text, keep_os, keep_secrets):
     for os_name in ("WINDOWS", "LINUX"):
-        pat = re.compile(rf"<!-- {os_name} -->(.*?)<!-- /{os_name} -->", re.S)
+        # A block with its markers on their own lines; the line break after the
+        # closing marker goes too, so no blank line is left behind.
+        pat = re.compile(rf"<!-- {os_name} -->\n?(.*?)<!-- /{os_name} -->\n?", re.S)
         text = pat.sub((lambda m: m.group(1)) if os_name == keep_os else "", text)
     for mode in ("inline", "encrypted", "config"):
         pat = re.compile(rf"<!-- SECRETS:{mode} -->\n?(.*?)<!-- /SECRETS:{mode} -->\n?", re.S)
@@ -159,6 +174,8 @@ def main():
     ap.add_argument("--os", required=True, choices=["windows", "linux"])
     ap.add_argument("--schedule", required=True, help='e.g. "daily 02:00" (see top of file)')
     ap.add_argument("--secrets", required=True, choices=["inline", "encrypted", "config"])
+    ap.add_argument("--period", choices=["hourly", "daily", "weekly", "monthly"],
+                    help="one success per ...; default follows the schedule (see top of file)")
     ap.add_argument("--install-dir", help=r"default C:\<app> (windows) or /opt/<app> (linux)")
     ap.add_argument("--svc", help="run-as account, default svc-<app>")
     ap.add_argument("--limit-hours", type=int, default=3)
@@ -188,6 +205,13 @@ def main():
         account_desc = f"Runs {a.app} scheduled job"[:48]
 
     kind, mday, task_entry, oncal, sched_text, period_text = parse_schedule(a.schedule, app_upper, a.job, a.limit_hours)
+    if a.period:
+        kind = a.period.capitalize()
+        period_text = {
+            "Hourly": "one per clock hour", "Daily": "one per day (every fire on a new day syncs)",
+            "Weekly": "one per week (Monday-Sunday); later fires in the week are catch-up only",
+            "Monthly": f"one per month from day {mday}; later fires in the month are catch-up only",
+        }[kind]
 
     target = Path(a.target).expanduser().resolve()
     if target.exists() and any(target.iterdir()):
